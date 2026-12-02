@@ -160,7 +160,7 @@
         sizes: [
           { mm: 1.5, label: '1.5mm', price: 10000, hint: '작게 포인트로' },
           { mm: 2.0, label: '2.0mm', price: 10000, hint: '은은한 한 알' },
-          { mm: 3.0, label: '3.0mm', price: 20000, hint: '가운데 주인공' }
+          { mm: 3.0, label: '3.0mm', price: 12000, hint: '가운데 주인공' }
         ],
         settings: ['flush']          // 베젤은 안 됩니다 — 매립(우물)만
       },
