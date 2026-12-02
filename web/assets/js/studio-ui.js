@@ -418,7 +418,7 @@
       if (oval) {
         var ov = kind.ovalMm;
         var dims = spec.stoneShape === 'ovalH' ? ov.h + '×' + ov.w : ov.w + '×' + ov.h;
-        fillSelect($('c-stonesize'), [[String(spec.stoneSize), dims + 'mm — 오벌은 한 규격만' +
+        fillSelect($('c-stonesize'), [[String(spec.stoneSize), dims + 'mm — 다른 크기는 상담으로' +
           (kind.ovalPrice ? ' (+' + kind.ovalPrice.toLocaleString('ko-KR') + '원)' : '')]], String(spec.stoneSize));
       } else {
         fillSelect($('c-stonesize'), kind.sizes.map(function (z) {
