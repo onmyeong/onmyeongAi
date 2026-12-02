@@ -176,9 +176,8 @@
         sizes: [
           { mm: 1.5, label: '1.5mm', price: 5000, hint: '작게 포인트로' },
           { mm: 2.0, label: '2.0mm', price: 5000, hint: '또렷한 한 알' },
-          // 값을 정하기 전까지는 '상담'으로 나갑니다 (price 에 숫자를 넣으면 바로 값이 붙습니다)
-          { mm: 2.5, label: '2.5mm', price: null, hint: '조금 더 또렷하게' },
-          { mm: 3.0, label: '3.0mm', price: null, hint: '가운데 주인공' }
+          { mm: 2.5, label: '2.5mm', price: 5000, hint: '조금 더 또렷하게' },
+          { mm: 3.0, label: '3.0mm', price: 5000, hint: '가운데 주인공' }
         ],
         /* 매장 큐빅 컬러 차트(21색)와 같은 순서·이름입니다.
          * 그림은 assets/img/opt/cubic-<색코드>.webp — 색코드를 바꾸면 그림 이름도 같이 바꿔 주세요. */
