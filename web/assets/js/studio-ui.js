@@ -413,10 +413,20 @@
       if (sizes.indexOf(Number(spec.stoneSize)) === -1) {
         spec.stoneSize = sizes[Math.min(1, sizes.length - 1)];
       }
-      fillSelect($('c-stonesize'), kind.sizes.map(function (z) {
-        return [String(z.mm), z.label + ' — ' + z.hint +
-          (z.price ? ' (+' + z.price.toLocaleString('ko-KR') + '원)' : z.price === null ? ' (값은 상담)' : '')];
-      }), String(spec.stoneSize));
+      /* 오벌 캐보션은 한 규격(6×8mm)만 만듭니다 — 크기를 고를 것이 없으니 그 규격 하나만 보여 줍니다. */
+      var oval = type === 'natural' && (spec.stoneShape === 'oval' || spec.stoneShape === 'ovalH');
+      if (oval) {
+        var ov = kind.ovalMm;
+        var dims = spec.stoneShape === 'ovalH' ? ov.h + '×' + ov.w : ov.w + '×' + ov.h;
+        fillSelect($('c-stonesize'), [[String(spec.stoneSize), dims + 'mm — 다른 크기는 상담으로' +
+          (kind.ovalPrice ? ' (+' + kind.ovalPrice.toLocaleString('ko-KR') + '원)' : '')]], String(spec.stoneSize));
+      } else {
+        fillSelect($('c-stonesize'), kind.sizes.map(function (z) {
+          return [String(z.mm), z.label + ' — ' + z.hint +
+            (z.price ? ' (+' + z.price.toLocaleString('ko-KR') + '원)' : z.price === null ? ' (값은 상담)' : '')];
+        }), String(spec.stoneSize));
+      }
+      $('c-stonesize').disabled = oval;
     }
 
     var note = (CONFIG.stones[type] || {}).note || '';
@@ -766,6 +776,7 @@
 
   $('c-stoneshape').addEventListener('change', function () {
     spec.stoneShape = this.value;
+    refreshStoneFields();               // 오벌이면 크기 칸을 한 규격으로 바꿉니다
     refreshStonePeek();
     studio.changed();
   });
