@@ -1720,11 +1720,19 @@
   }
 
   /** 슬라이더 범위를 모델 한계와 전체 한계 중 좁은 쪽으로 맞춘다 */
+  /* 두께는 인장(판이 붙는 모양)만 빼고 어느 반지든 1.4mm까지 줄일 수 있습니다.
+   * 모델 최솟값이 이미 1.4mm보다 얇으면 그 값을 그대로 둡니다. */
+  var THIN_MIN = 1.4;
+
   function limitsFor(model, key) {
     var hard = CONFIG.limits[key];
     var m = model ? model[key] : null;
+    var min = m ? Math.max(hard.min, m[0]) : hard.min;
+    if (key === 'thickness' && model && model.profile !== 'signet') {
+      min = Math.max(hard.min, Math.min(min, THIN_MIN));
+    }
     return {
-      min: m ? Math.max(hard.min, m[0]) : hard.min,
+      min: min,
       max: m ? Math.min(hard.max, m[2]) : hard.max
     };
   }
