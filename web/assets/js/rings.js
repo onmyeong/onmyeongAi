@@ -1723,18 +1723,22 @@
   /* 두께는 인장(판이 붙는 모양)만 빼고 어느 반지든 1.4mm까지 줄일 수 있습니다.
    * 모델 최솟값이 이미 1.4mm보다 얇으면 그 값을 그대로 둡니다. */
   var THIN_MIN = 1.4;
+  /* 알(모이사나이트·큐빅·천연석)을 앉히면 자리를 파거나 물려야 해서 1.6mm 밑으로는 못 내립니다.
+   * spec 을 넘겨 줄 때만 적용됩니다 (알은 앞쪽에 앉으니 뒤쪽 두께에는 넘기지 않습니다). */
+  var STONE_MIN = 1.6;
 
-  function limitsFor(model, key) {
+  function limitsFor(model, key, spec) {
     var hard = CONFIG.limits[key];
     var m = model ? model[key] : null;
     var min = m ? Math.max(hard.min, m[0]) : hard.min;
+    var max = m ? Math.min(hard.max, m[2]) : hard.max;
     if (key === 'thickness' && model && model.profile !== 'signet') {
       min = Math.max(hard.min, Math.min(min, THIN_MIN));
     }
-    return {
-      min: min,
-      max: m ? Math.min(hard.max, m[2]) : hard.max
-    };
+    if (key === 'thickness' && spec && spec.stoneType && spec.stoneType !== 'none') {
+      min = Math.min(max, Math.max(min, STONE_MIN));
+    }
+    return { min: min, max: max };
   }
 
   ONM.rings = {

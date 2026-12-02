@@ -464,7 +464,7 @@
   function applyModelLimits() {
     var model = R.getModel(spec.modelId);
     [['c-thickness', 'thickness'], ['c-width', 'width']].forEach(function (p) {
-      var lim = R.limitsFor(model, p[1]);
+      var lim = R.limitsFor(model, p[1], spec);   // 알이 있으면 두께 최소 1.6mm
       var el = $(p[0]);
       el.min = lim.min; el.max = lim.max;
       spec[p[1]] = Math.min(lim.max, Math.max(lim.min, spec[p[1]]));
@@ -764,6 +764,8 @@
     }
     refreshStoneFields();
     refreshFinishFields();
+    applyModelLimits();                 // 알을 넣고 빼면 두께 최솟값이 바뀝니다
+    setOutputs();
     studio.changed();
   });
 
