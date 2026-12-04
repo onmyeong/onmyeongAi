@@ -574,18 +574,34 @@ function buildBand(s, model) {
   const pickedWave = s.profile === 'wave' && model && model.profile !== 'wave';
   // 넓은 면을 비스듬히 쓸어 깎은 디자인 (그 디자인만 가집니다)
   const sweep = model ? (model.sweep || 0) : 0;
-  /* 엇갈림 — 손등 쪽 한 자리에서만 띠가 비스듬히 갈라져, 한쪽 면이 한 단 내려앉습니다.
-   * 두 장이 엇갈려 지나가는 것처럼 보이는 디자인입니다 (뒤로는 매끈한 밴드 그대로).
-   * crossMatte 가 켜진 디자인은 내려앉은 면만 무광으로 그립니다. */
+  /* 꼬임(여밈) — 손등 쪽에서 띠가 두 가닥으로 갈라져 X자로 한 번 엇갈려 꼬입니다.
+   * 왼쪽 끝에서 아래 반쪽이던 가닥 A 가 오른쪽 끝에서는 위 반쪽으로, 가닥 B 는 그 반대로 지나갑니다.
+   * 가운데서는 A 가 B 위를 덮고, B 는 A 밑으로 한 단 내려앉아 빠져나갑니다 (좌우 대칭 실루엣).
+   * 가닥마다 살짝 둥글게 굴려 꼰 끈처럼 보이고, 뒤로는 매끈한 밴드로 이어집니다.
+   * crossMatte 가 켜진 디자인은 B 가닥(내려앉은 쪽)이 보이는 자리만 무광으로 그립니다.
+   * 결과: { cut: 깎을 깊이(두께 대비), b: B 가닥이 드러난 정도 0~1 } */
   const cross = model && model.cross ? model.cross : null;
+  const sstep = (e0, e1, x) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
   function crossAt(th, vN) {
     let d = th - Math.PI / 2;
     if (d > Math.PI) d -= Math.PI * 2;
     else if (d < -Math.PI) d += Math.PI * 2;
-    if (Math.abs(d) >= cross.span) return 0;
-    const w = 0.5 + 0.5 * Math.cos(Math.PI * d / cross.span);   // 가운데 1 → 끝 0
-    const side = d / cross.span + cross.slant * vN;              // 대각선 한쪽만
-    return w * Math.max(0, Math.min(1, side / 0.12));
+    if (Math.abs(d) >= cross.span) return null;
+    const x = d / cross.span;                                  // -1 ~ 1
+    const w = 0.5 + 0.5 * Math.cos(Math.PI * x);               // 가운데 1 → 끝 0
+    const cA = 0.25 * Math.sin(Math.PI / 2 * x);               // A 가닥 가운데 (-0.25 → 0.25)
+    const cB = -cA;
+    const hw = 0.26 + 0.2 * w;                                 // 비스듬히 누울수록 위아래로 넓게 보임
+    const dA = Math.abs(vN - cA), dB = Math.abs(vN - cB);
+    const inA = sstep(0, 0.035, hw - dA);
+    const inB = sstep(0, 0.035, hw - dB);
+    const crownA = cross.crown * Math.pow(Math.min(1, dA / hw), 2);
+    const crownB = cross.crown * Math.pow(Math.min(1, dB / hw), 2);
+    const onA = crownA;
+    const onB = cross.depth + crownB;
+    const gap = cross.depth + cross.crown;                     // 두 가닥 사이 골
+    const cut = inA * onA + (1 - inA) * (inB * onB + (1 - inB) * gap);
+    return { cut: w * cut, b: w * (1 - inA) * inB };
   }
   /* 무늬는 한 바퀴에 "정수 개"가 들어가야 이음매에서 어긋나지 않습니다.
    * 그래서 둘레 길이를 재어 두고 간격으로 나눠 개수를 정합니다. */
@@ -790,8 +806,8 @@ function buildBand(s, model) {
          * 파인 깊이(carved)를 유화·에폭시가 그대로 읽어 골을 어둡게 눌러 줍니다. */
         if (cross) {
           const cc = crossAt(th, p.v / Math.max(0.001, s.width));
-          if (cc > 0) {
-            const cut = cc * cross.depth * Math.max(t, 1.2);
+          if (cc && cc.cut > 0) {
+            const cut = cc.cut * Math.max(t, 1.2);
             radius -= cut;
             carved += cut;
           }
@@ -998,7 +1014,8 @@ function buildBand(s, model) {
       // 짚은 자리 무광은 바깥 면(옆면 포함)에서 그 폭 자리만 — 손가락 닿는 안쪽은 그대로
       if (cross && model.crossMatte && box === plain && (profile[j].outer || profile[j2].outer)) {
         const vN = (profile[j].v + profile[j2].v) / 2 / Math.max(0.001, s.width);
-        if (crossAt(thm, vN) > 0.35) box = matte;
+        const cc = crossAt(thm, vN);
+        if (cc && cc.b > 0.3) box = matte;
       }
       if (mapG && box === plain && (profile[j].outer || profile[j2].outer)) {
         const vN = (profile[j].v + profile[j2].v) / 2 / Math.max(0.001, s.width);
