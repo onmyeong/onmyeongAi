@@ -508,7 +508,7 @@
      * 무광 버전은 잎 면만 무광(crossMatte) + 가운데 별 조각, 유광 버전은 전체 유광입니다. */
     { id: 'onm-yeomim', name: '여밈', family: 'signature', profile: 'dshape', texture: 'polish', setting: 'none',
       width: [2, 3, 4.5], thickness: [1.6, 2.0, 3.0], wave: 0, twist: 0, taper: 0, facets: 0,
-      cross: { span: 1.35, depth: 0.24, notch: 0.16, notchW: 0.07 }, crossMatte: true,
+      cross: { span: 1.35, depth: 0.24, notch: 0.16, notchW: 0.1 }, crossMatte: true,
       preset: { stars: '0_2.5' },
       elements: ['목', '금'], moods: ['커플', '데일리'],
       tags: ['인연', '조화', '섬세', '정돈', '감성', '특별함'],
@@ -517,7 +517,7 @@
 
     { id: 'onm-yeomim-polish', name: '여밈 유광', family: 'signature', profile: 'dshape', texture: 'polish', setting: 'none',
       width: [2, 3, 4.5], thickness: [1.6, 2.0, 3.0], wave: 0, twist: 0, taper: 0, facets: 0,
-      cross: { span: 1.35, depth: 0.24, notch: 0.16, notchW: 0.07 },
+      cross: { span: 1.35, depth: 0.24, notch: 0.16, notchW: 0.1 },
       elements: ['목', '금'], moods: ['커플', '선물'],
       tags: ['인연', '조화', '빛', '정돈', '감성', '특별함'],
       desc: '여밈의 돋은 잎 면까지 거울처럼 광을 올린 버전입니다. 비튼 선을 따라 빛이 꺾여 ' +
