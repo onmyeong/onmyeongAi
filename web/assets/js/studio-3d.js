@@ -574,56 +574,34 @@ function buildBand(s, model) {
   const pickedWave = s.profile === 'wave' && model && model.profile !== 'wave';
   // 넓은 면을 비스듬히 쓸어 깎은 디자인 (그 디자인만 가집니다)
   const sweep = model ? (model.sweep || 0) : 0;
-  /* 꼬임(여밈) — 손등 쪽에서 띠를 한 번 비틀어 꼰 것처럼 보이는 대칭 꼬임입니다.
-   * 앞에서 보면 선 두 개가 X자로 지나갑니다.
-   *   L1: 위 가장자리(왼쪽)에서 아래 가장자리(오른쪽)로 길게 눕는 선
-   *   L2: 가운데에서 아래(왼쪽) → 위(오른쪽)로 짧고 가파르게 서는 선 — 한가운데는 L1 밑으로 지나가 끊깁니다
-   * 두 선으로 나뉜 면 가운데 "L1 아래 · L2 왼쪽"과 "L1 위 · L2 오른쪽"이 한 단 내려앉아
-   * 가닥이 서로 밑으로 파고드는 것처럼 보입니다 (점대칭이라 좌우가 같은 실루엣).
-   * crossMatte 가 켜진 디자인은 내려앉은 면만 무광으로 그립니다.
-   * 결과: { cut: 깎을 깊이(두께 대비), b: 내려앉은 면 정도 0~1 } */
+  /* 꼬임(여밈) — 손등 쪽 한가운데를 비스듬한 잎(아몬드) 모양 면으로 한 단 깎아 내려,
+   * 띠를 한 번 비튼 것처럼 보이게 합니다.
+   *   잎 면은 왼쪽 아래 끝에서 오른쪽 위 끝으로 누워 있고, 가운데서는 폭 전체를 가로지릅니다.
+   *   위쪽 선은 왼쪽 끝에서 가파르게 올라 위 가장자리에 닿고, 아래쪽 선은 아래 가장자리를 따라가다
+   *   오른쪽에서 가파르게 올라 오른쪽 끝에서 만납니다 (점대칭).
+   * crossMatte 가 켜진 디자인은 이 잎 면만 무광으로 그립니다.
+   * 결과: { cut: 깎을 깊이(두께 대비), b: 잎 면 안쪽 정도 0~1 } */
   const sstep = (e0, e1, x) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
   const cross = model && model.cross ? model.cross : null;
-  const crossR = innerR + t;                       // 겉면 반지름 — 둘레 길이를 mm 로 재는 데 씁니다
-  const L1x = 0.7, L2x = 0.2;                       // 선 끝이 가장자리에 닿는 자리 (꼬임 반폭 대비)
-  function segDist(px, py, ax, ay, bx, by) {
-    const vx = bx - ax, vy = by - ay;
-    const k = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy)));
-    const dx = px - ax - k * vx, dy = py - ay - k * vy;
-    return { d: Math.sqrt(dx * dx + dy * dy), k };
-  }
+  const LEAF_KNEE = 0.25;                           // 잎 선이 가장자리에 닿는 자리 (꼬임 반폭 대비)
   function crossAt(th, vN) {
     let d = th - Math.PI / 2;
     if (d > Math.PI) d -= Math.PI * 2;
     else if (d < -Math.PI) d += Math.PI * 2;
     if (Math.abs(d) >= cross.span) return null;
-    const x = d / cross.span;                                  // -1 ~ 1
-    const w = 0.5 + 0.5 * Math.cos(Math.PI * x);               // 가운데 1 → 끝 0
-    const S = cross.span * crossR, W = s.width;                // mm
-    const X = x * S, Y = vN * W;
-    // 선 위·아래 / 왼·오른 판정 (부드럽게)
-    const l1 = W / 2 - (x + L1x) / (2 * L1x) * W;              // L1 의 높이 (mm)
-    const l2x = (-L2x + (vN + 0.5) * 2 * L2x) * S;             // L2 의 가로 자리 (mm)
-    const soft = 0.12;
-    const below1 = sstep(-soft, soft, l1 - Y);                 // 1 = L1 아래
-    const left2 = sstep(-soft, soft, l2x - X);                 // 1 = L2 왼쪽
-    const low = below1 * left2 + (1 - below1) * (1 - left2);   // 내려앉은 면
-    // 선 자리는 가늘게 골을 파 또렷하게 (L2 는 한가운데에서 L1 밑으로 지나가 끊김)
-    const g1 = segDist(X, Y, -L1x * S, W / 2, L1x * S, -W / 2);
-    const g2 = segDist(X, Y, -L2x * S, -W / 2, L2x * S, W / 2);
-    const gw = 0.16;
-    let groove = Math.pow(Math.max(0, 1 - g1.d / gw), 1.5);
-    const under = Math.abs(g2.k - 0.5) < 0.12 ? 0 : 1;
-    groove = Math.max(groove, under * Math.pow(Math.max(0, 1 - g2.d / gw), 1.5));
-    const cut = low * cross.depth + groove * cross.crown;
-    return { cut: w * cut, b: w * low };
+    const x = d / cross.span;                                   // -1 ~ 1
+    const up = -0.5 + sstep(-1, -LEAF_KNEE, x);                 // 잎 위쪽 선 (vN)
+    const lo = -0.5 + sstep(LEAF_KNEE, 1, x);                   // 잎 아래쪽 선 (vN)
+    const soft = 0.02;
+    const inLeaf = sstep(-soft, soft, up + 0.004 - vN) * sstep(-soft, soft, vN - lo + 0.004);
+    const tip = Math.min(1, (1 - Math.abs(x)) / 0.25);          // 끝으로 갈수록 밴드에 스며듦
+    return { cut: inLeaf * tip * cross.depth, b: inLeaf * tip };
   }
-  /* 꼬인 '척' 홈 — 두 선 끝이 가장자리에 닿는 네 자리(위 둘 · 아래 둘)에
+  /* 꼬인 '척' 홈 — 잎 선이 가장자리에 닿는 두 자리(위 하나 · 아래 하나)에
    * 가장자리를 V자로 살짝 파 들어가, 실제로 비틀어 꼰 것처럼 보이게 합니다.
    * { d: 둘레 각(손등 기준), side: 1 = +폭 쪽, -1 = -폭 쪽 } */
   const crossNotches = (cross && cross.notch) ? [
-    { d: -L1x * cross.span, side: 1 }, { d: L1x * cross.span, side: -1 },
-    { d: -L2x * cross.span, side: -1 }, { d: L2x * cross.span, side: 1 }
+    { d: -LEAF_KNEE * cross.span, side: 1 }, { d: LEAF_KNEE * cross.span, side: -1 }
   ] : [];
   function notchAt(th, side) {
     if (!crossNotches.length) return 0;
