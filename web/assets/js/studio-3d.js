@@ -584,7 +584,7 @@ function buildBand(s, model) {
   const sstep = (e0, e1, x) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
   const cross = model && model.cross ? model.cross : null;
   const LEAF_KNEE = 0.25;                           // 잎 선이 가장자리에 닿는 자리 (꼬임 반폭 대비)
-  const LEAF_BEND = 2.2;
+  const LEAF_BEND = 3.6;
   function crossAt(th, vN) {
     let d = th - Math.PI / 2;
     if (d > Math.PI) d -= Math.PI * 2;
