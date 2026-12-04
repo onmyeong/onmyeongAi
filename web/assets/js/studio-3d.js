@@ -532,7 +532,8 @@ function buildBand(s, model) {
   const bandDense = bandKind === 'bark' || bandKind === 'block' || bandKind === 'rope' || bandKind === 'hammer' ||
     (model && (model.shoulder === 'tick' || model.band === 'stud'));
   const fine = !!s.engrave || !!s.stars || !!s.holes || sparkle || !!bandKind || !!(model && model.shoulder);
-  const SEG = (sparkle || bandDense) ? 720 : fine ? 560 : 320;
+  // 엇갈림 디자인은 대각선 단이 계단처럼 끊기지 않게 면을 촘촘히 잡습니다
+  const SEG = (sparkle || bandDense || (model && model.cross)) ? 720 : fine ? 560 : 320;
   const profile = makeProfile(s, sparkle ? 54 : fine ? 46 : PROFILE_STEPS);
   const P = profile.length;
   const bump = bumpFor(s);
@@ -573,6 +574,19 @@ function buildBand(s, model) {
   const pickedWave = s.profile === 'wave' && model && model.profile !== 'wave';
   // 넓은 면을 비스듬히 쓸어 깎은 디자인 (그 디자인만 가집니다)
   const sweep = model ? (model.sweep || 0) : 0;
+  /* 엇갈림 — 손등 쪽 한 자리에서만 띠가 비스듬히 갈라져, 한쪽 면이 한 단 내려앉습니다.
+   * 두 장이 엇갈려 지나가는 것처럼 보이는 디자인입니다 (뒤로는 매끈한 밴드 그대로).
+   * crossMatte 가 켜진 디자인은 내려앉은 면만 무광으로 그립니다. */
+  const cross = model && model.cross ? model.cross : null;
+  function crossAt(th, vN) {
+    let d = th - Math.PI / 2;
+    if (d > Math.PI) d -= Math.PI * 2;
+    else if (d < -Math.PI) d += Math.PI * 2;
+    if (Math.abs(d) >= cross.span) return 0;
+    const w = 0.5 + 0.5 * Math.cos(Math.PI * d / cross.span);   // 가운데 1 → 끝 0
+    const side = d / cross.span + cross.slant * vN;              // 대각선 한쪽만
+    return w * Math.max(0, Math.min(1, side / 0.12));
+  }
   /* 무늬는 한 바퀴에 "정수 개"가 들어가야 이음매에서 어긋나지 않습니다.
    * 그래서 둘레 길이를 재어 두고 간격으로 나눠 개수를 정합니다. */
   const CIRC = Math.PI * 2 * (innerR + t);
@@ -774,6 +788,14 @@ function buildBand(s, model) {
         /* 디자인마다 정해진 겉면 무늬.
          * 모두 "바깥에서 안쪽으로 깎는" 방식이라 반지는 언제나 온전한 고체로 남고,
          * 파인 깊이(carved)를 유화·에폭시가 그대로 읽어 골을 어둡게 눌러 줍니다. */
+        if (cross) {
+          const cc = crossAt(th, p.v / Math.max(0.001, s.width));
+          if (cc > 0) {
+            const cut = cc * cross.depth * Math.max(t, 1.2);
+            radius -= cut;
+            carved += cut;
+          }
+        }
         if (bandKind && bandKind !== 'wavy') {
           const pv = profile[j].v;
           const kv = Math.min(1, Math.abs(2 * pv / Math.max(0.001, s.width)));
@@ -974,6 +996,10 @@ function buildBand(s, model) {
       const j2 = (j + 1) % P;
       let box = ring;
       // 짚은 자리 무광은 바깥 면(옆면 포함)에서 그 폭 자리만 — 손가락 닿는 안쪽은 그대로
+      if (cross && model.crossMatte && box === plain && (profile[j].outer || profile[j2].outer)) {
+        const vN = (profile[j].v + profile[j2].v) / 2 / Math.max(0.001, s.width);
+        if (crossAt(thm, vN) > 0.35) box = matte;
+      }
       if (mapG && box === plain && (profile[j].outer || profile[j2].outer)) {
         const vN = (profile[j].v + profile[j2].v) / 2 / Math.max(0.001, s.width);
         if (engraveAt(mapG, thm, vN) > 0.34) box = matte;
