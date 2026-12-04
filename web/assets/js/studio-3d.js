@@ -590,41 +590,36 @@ function buildBand(s, model) {
     else if (d < -Math.PI) d += Math.PI * 2;
     if (Math.abs(d) >= cross.span) return null;
     const x = d / cross.span;                                   // -1 ~ 1
-    /* 잎 선은 끝에서는 폭 한가운데 높이에서 출발해, 홈 자리까지 완만하게 올라가 가장자리에 닿습니다.
-     * 왼쪽은 가운데 높이 → 위 홈, 오른쪽은 아래 홈 → 가운데 높이 (점대칭).
-     * 홈에 가까워질수록 가장자리에 붙듯 누워 들어갑니다. */
+    /* 잎 선은 끝에서는 폭 가운데보다 조금 아래(반대쪽) 높이에서 출발해, 곧게 비스듬히 올라 가장자리에 닿습니다.
+     * 왼쪽: 가운데 높이 → 위 가장자리 / 오른쪽: 아래 가장자리 → 가운데 높이 (점대칭).
+     * 선 바깥(왼쪽 위 · 오른쪽 아래)은 한 단 낮은 유광 띠로 남습니다. */
     const lin = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
-    const tl = lin(-1, -LEAF_KNEE, x), tr = lin(-1, -LEAF_KNEE, -x);
-    const up = x < -LEAF_KNEE ? 0.5 * (1 - (1 - tl) * (1 - tl)) : 0.5;     // 잎 위쪽 선 (vN)
-    const lo = x > LEAF_KNEE ? -0.5 * (1 - (1 - tr) * (1 - tr)) : -0.5;    // 잎 아래쪽 선 (vN)
+    const START = -0.3;                                                   // 끝에서 선이 출발하는 높이 (vN)
+    const up = x < -LEAF_KNEE ? START + (0.5 - START) * lin(-1, -LEAF_KNEE, x) : 0.5;     // 잎 위쪽 선 (vN)
+    const lo = x > LEAF_KNEE ? -START - (0.5 - START) * lin(1, LEAF_KNEE, x) : -0.5;      // 잎 아래쪽 선 (vN)
     /* 잎 면은 파이는 게 아니라 자연스럽게 돋아 오른 면입니다.
      * 그래서 잎은 원래 높이 그대로 두고, 잎 바깥 자리를 한 단 낮춰 잎이 솟아 보이게 합니다.
      * 경계는 넓게 굴려 칼로 자른 단이 아니라 완만하게 올라오는 언덕처럼 만듭니다. */
     const soft = 0.045;
     const inLeaf = sstep(-soft, soft, up - vN) * sstep(-soft, soft, vN - lo);
-    const tip = Math.min(1, (1 - Math.abs(x)) / 0.25);          // 끝으로 갈수록 밴드에 스며듦
+    const tip = Math.min(1, (1 - Math.abs(x)) / 0.15);          // 끝으로 갈수록 밴드에 스며듦
     return { cut: (1 - inLeaf) * tip * cross.depth, b: inLeaf * tip };
   }
-  /* 꼬인 '척' 홈 — 잎 선이 가장자리에 닿는 두 자리(위 하나 · 아래 하나)에
-   * 가장자리를 V자로 살짝 파 들어가, 실제로 비틀어 꼰 것처럼 보이게 합니다.
-   * { d: 둘레 각(손등 기준), side: 1 = +폭 쪽, -1 = -폭 쪽 } */
-  const crossNotches = (cross && cross.notch) ? [
-    { d: -LEAF_KNEE * cross.span, side: 1 }, { d: LEAF_KNEE * cross.span, side: -1 }
-  ] : [];
-  function notchAt(th, side) {
-    if (!crossNotches.length) return 0;
+  /* 꼬인 '척' 홈 — 홈 자리(위 하나 · 아래 하나)에서 가장자리가 S자로 쑥 들어가고,
+   * 거기서 끝 쪽으로는 띠 폭 자체가 좁아진 채 이어집니다 (위쪽은 왼편, 아래쪽은 오른편 — 점대칭).
+   * 끝을 지나 뒤로 가면서 다시 원래 폭으로 천천히 돌아옵니다.
+   * 돌려주는 값 = 그쪽 반폭에서 줄일 비율 (0 = 그대로) */
+  function narrowAt(th, side) {
+    if (!cross || !cross.narrow) return 0;
     let d = th - Math.PI / 2;
     if (d > Math.PI) d -= Math.PI * 2;
     else if (d < -Math.PI) d += Math.PI * 2;
-    let m = 0;
-    for (const n of crossNotches) {
-      if (n.side !== side) continue;
-      // 각진 V 가 아니라 S자로 완만하게 파 들어갔다 나오는 홈
-      const r = Math.abs(d - n.d) / cross.notchW;
-      const k = r >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * r);
-      if (k > m) m = k;
-    }
-    return m;
+    const x = (side > 0 ? d : -d) / cross.span;                 // 위쪽은 왼편(x<0), 아래쪽은 오른편
+    if (x > -LEAF_KNEE || x < -1.45) return 0;
+    const sCurve = sstep(-LEAF_KNEE, -LEAF_KNEE - 0.09, x);     // 홈 자리 S자
+    const grow = 0.45 + 0.55 * Math.min(1, (-LEAF_KNEE - x) / (1 - LEAF_KNEE));
+    const back = 1 - sstep(-1.0, -1.45, x);                     // 끝을 지나 원래 폭으로
+    return cross.narrow * sCurve * grow * back;
   }
   /* 무늬는 한 바퀴에 "정수 개"가 들어가야 이음매에서 어긋나지 않습니다.
    * 그래서 둘레 길이를 재어 두고 간격으로 나눠 개수를 정합니다. */
@@ -714,7 +709,7 @@ function buildBand(s, model) {
       const p = profile[j];
       const e = p.v >= 0 ? ea : eb;
       let k = e ? Math.max(0.25, 1 + 0.5 * e) : 1;
-      if (crossNotches.length) k *= 1 - cross.notch * notchAt(th, p.v >= 0 ? 1 : -1);
+      if (cross && cross.narrow) k *= 1 - narrowAt(th, p.v >= 0 ? 1 : -1);
       rot[j] = { u: p.u, v: p.v * wScale * k + vOff, outer: p.outer };
     }
 
