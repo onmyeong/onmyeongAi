@@ -574,13 +574,13 @@ function buildBand(s, model) {
   const pickedWave = s.profile === 'wave' && model && model.profile !== 'wave';
   // 넓은 면을 비스듬히 쓸어 깎은 디자인 (그 디자인만 가집니다)
   const sweep = model ? (model.sweep || 0) : 0;
-  /* 꼬임(여밈) — 손등 쪽 한가운데를 비스듬한 잎(아몬드) 모양 면으로 한 단 깎아 내려,
-   * 띠를 한 번 비튼 것처럼 보이게 합니다.
+  /* 꼬임(여밈) — 손등 쪽 한가운데에 비스듬한 잎(아몬드) 모양 면이 자연스럽게 돋아 올라,
+   * 띠를 한 번 비튼 것처럼 보이게 합니다 (잎 바깥을 낮춰 잎이 솟아 보이게).
    *   잎 면은 왼쪽 아래 끝에서 오른쪽 위 끝으로 누워 있고, 가운데서는 폭 전체를 가로지릅니다.
    *   위쪽 선은 왼쪽 끝에서 가파르게 올라 위 가장자리에 닿고, 아래쪽 선은 아래 가장자리를 따라가다
    *   오른쪽에서 가파르게 올라 오른쪽 끝에서 만납니다 (점대칭).
    * crossMatte 가 켜진 디자인은 이 잎 면만 무광으로 그립니다.
-   * 결과: { cut: 깎을 깊이(두께 대비), b: 잎 면 안쪽 정도 0~1 } */
+   * 결과: { cut: 깎을 깊이(두께 대비, 잎 바깥만), b: 잎 면 안쪽 정도 0~1 } */
   const sstep = (e0, e1, x) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
   const cross = model && model.cross ? model.cross : null;
   const LEAF_KNEE = 0.25;                           // 잎 선이 가장자리에 닿는 자리 (꼬임 반폭 대비)
@@ -592,10 +592,13 @@ function buildBand(s, model) {
     const x = d / cross.span;                                   // -1 ~ 1
     const up = -0.5 + sstep(-1, -LEAF_KNEE, x);                 // 잎 위쪽 선 (vN)
     const lo = -0.5 + sstep(LEAF_KNEE, 1, x);                   // 잎 아래쪽 선 (vN)
-    const soft = 0.02;
-    const inLeaf = sstep(-soft, soft, up + 0.004 - vN) * sstep(-soft, soft, vN - lo + 0.004);
+    /* 잎 면은 파이는 게 아니라 자연스럽게 돋아 오른 면입니다.
+     * 그래서 잎은 원래 높이 그대로 두고, 잎 바깥 자리를 한 단 낮춰 잎이 솟아 보이게 합니다.
+     * 경계는 넓게 굴려 칼로 자른 단이 아니라 완만하게 올라오는 언덕처럼 만듭니다. */
+    const soft = 0.07;
+    const inLeaf = sstep(-soft, soft, up - vN) * sstep(-soft, soft, vN - lo);
     const tip = Math.min(1, (1 - Math.abs(x)) / 0.25);          // 끝으로 갈수록 밴드에 스며듦
-    return { cut: inLeaf * tip * cross.depth, b: inLeaf * tip };
+    return { cut: (1 - inLeaf) * tip * cross.depth, b: inLeaf * tip };
   }
   /* 꼬인 '척' 홈 — 잎 선이 가장자리에 닿는 두 자리(위 하나 · 아래 하나)에
    * 가장자리를 V자로 살짝 파 들어가, 실제로 비틀어 꼰 것처럼 보이게 합니다.
