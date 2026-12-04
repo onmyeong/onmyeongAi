@@ -583,7 +583,7 @@ function buildBand(s, model) {
    * 결과: { cut: 깎을 깊이(두께 대비, 잎 바깥만), b: 잎 면 안쪽 정도 0~1 } */
   const sstep = (e0, e1, x) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
   const cross = model && model.cross ? model.cross : null;
-  const LEAF_KNEE = 0.25;                           // 잎 선이 가장자리에 닿는 자리 (꼬임 반폭 대비)
+  const LEAF_KNEE = 0.08;                           // 잎 선이 가장자리에 닿는 자리 (꼬임 반폭 대비)
   function crossAt(th, vN) {
     let d = th - Math.PI / 2;
     if (d > Math.PI) d -= Math.PI * 2;
@@ -594,7 +594,7 @@ function buildBand(s, model) {
      * 왼쪽: 가운데 높이 → 위 가장자리 / 오른쪽: 아래 가장자리 → 가운데 높이 (점대칭).
      * 선 바깥(왼쪽 위 · 오른쪽 아래)은 한 단 낮은 유광 띠로 남습니다. */
     const lin = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
-    const START = -0.3;                                                   // 끝에서 선이 출발하는 높이 (vN)
+    const START = -0.45;                                                  // 끝에서 선이 출발하는 높이 (vN)
     const up = x < -LEAF_KNEE ? START + (0.5 - START) * lin(-1, -LEAF_KNEE, x) : 0.5;     // 잎 위쪽 선 (vN)
     const lo = x > LEAF_KNEE ? -START - (0.5 - START) * lin(1, LEAF_KNEE, x) : -0.5;      // 잎 아래쪽 선 (vN)
     /* 잎 면은 파이는 게 아니라 자연스럽게 돋아 오른 면입니다.
