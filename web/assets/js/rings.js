@@ -503,11 +503,12 @@
         '손에 걸리지 않으면서도 선이 길게 흐릅니다.' },
 
     /* 여밈 — 손등 쪽에서 띠가 두 가닥으로 갈라져 X자로 한 번 꼬이는 대칭 꼬임 반지 (2026.12 매장 실물).
-     * cross: span = 꼬임이 걸치는 둘레(라디안, 한쪽), depth = 밑으로 지나는 가닥이 내려앉는 깊이(두께 대비), crown = 가닥을 둥글게 굴리는 정도
+     * cross: span = 꼬임이 걸치는 둘레(라디안, 한쪽), depth = 밑으로 파고드는 면이 내려앉는 깊이(두께 대비), crown = 두 선 자리의 가는 골 깊이,
+     *        notch = 선 끝이 가장자리에 닿는 자리의 V홈 깊이(반폭 대비), notchW = 그 홈의 둘레 폭(라디안)
      * 무광 버전은 밑으로 지나는 가닥만 무광(crossMatte), 유광 버전은 전체 유광입니다. */
     { id: 'onm-yeomim', name: '여밈', family: 'signature', profile: 'dshape', texture: 'polish', setting: 'none',
       width: [2.5, 3.5, 5], thickness: [1.6, 2.0, 3.0], wave: 0, twist: 0, taper: 0, facets: 0,
-      cross: { span: 1.0, depth: 0.22, crown: 0.1 }, crossMatte: true,
+      cross: { span: 1.0, depth: 0.18, crown: 0.08, notch: 0.16, notchW: 0.07 }, crossMatte: true,
       elements: ['목', '금'], moods: ['커플', '데일리'],
       tags: ['인연', '조화', '섬세', '정돈', '감성', '특별함'],
       desc: '손등 쪽에서 띠가 두 가닥으로 갈라져 X자로 한 번 엇갈려 꼬입니다. 좌우가 대칭이라 ' +
@@ -515,7 +516,7 @@
 
     { id: 'onm-yeomim-polish', name: '여밈 유광', family: 'signature', profile: 'dshape', texture: 'polish', setting: 'none',
       width: [2.5, 3.5, 5], thickness: [1.6, 2.0, 3.0], wave: 0, twist: 0, taper: 0, facets: 0,
-      cross: { span: 1.0, depth: 0.22, crown: 0.1 },
+      cross: { span: 1.0, depth: 0.18, crown: 0.08, notch: 0.16, notchW: 0.07 },
       elements: ['목', '금'], moods: ['커플', '선물'],
       tags: ['인연', '조화', '빛', '정돈', '감성', '특별함'],
       desc: '여밈을 두 가닥 모두 거울처럼 광을 올린 버전입니다. 꼬인 골을 따라 빛이 꺾여 ' +

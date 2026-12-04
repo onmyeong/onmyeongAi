@@ -574,14 +574,24 @@ function buildBand(s, model) {
   const pickedWave = s.profile === 'wave' && model && model.profile !== 'wave';
   // 넓은 면을 비스듬히 쓸어 깎은 디자인 (그 디자인만 가집니다)
   const sweep = model ? (model.sweep || 0) : 0;
-  /* 꼬임(여밈) — 손등 쪽에서 띠가 두 가닥으로 갈라져 X자로 한 번 엇갈려 꼬입니다.
-   * 왼쪽 끝에서 아래 반쪽이던 가닥 A 가 오른쪽 끝에서는 위 반쪽으로, 가닥 B 는 그 반대로 지나갑니다.
-   * 가운데서는 A 가 B 위를 덮고, B 는 A 밑으로 한 단 내려앉아 빠져나갑니다 (좌우 대칭 실루엣).
-   * 가닥마다 살짝 둥글게 굴려 꼰 끈처럼 보이고, 뒤로는 매끈한 밴드로 이어집니다.
-   * crossMatte 가 켜진 디자인은 B 가닥(내려앉은 쪽)이 보이는 자리만 무광으로 그립니다.
-   * 결과: { cut: 깎을 깊이(두께 대비), b: B 가닥이 드러난 정도 0~1 } */
-  const cross = model && model.cross ? model.cross : null;
+  /* 꼬임(여밈) — 손등 쪽에서 띠를 한 번 비틀어 꼰 것처럼 보이는 대칭 꼬임입니다.
+   * 앞에서 보면 선 두 개가 X자로 지나갑니다.
+   *   L1: 위 가장자리(왼쪽)에서 아래 가장자리(오른쪽)로 길게 눕는 선
+   *   L2: 가운데에서 아래(왼쪽) → 위(오른쪽)로 짧고 가파르게 서는 선 — 한가운데는 L1 밑으로 지나가 끊깁니다
+   * 두 선으로 나뉜 면 가운데 "L1 아래 · L2 왼쪽"과 "L1 위 · L2 오른쪽"이 한 단 내려앉아
+   * 가닥이 서로 밑으로 파고드는 것처럼 보입니다 (점대칭이라 좌우가 같은 실루엣).
+   * crossMatte 가 켜진 디자인은 내려앉은 면만 무광으로 그립니다.
+   * 결과: { cut: 깎을 깊이(두께 대비), b: 내려앉은 면 정도 0~1 } */
   const sstep = (e0, e1, x) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
+  const cross = model && model.cross ? model.cross : null;
+  const crossR = innerR + t;                       // 겉면 반지름 — 둘레 길이를 mm 로 재는 데 씁니다
+  const L1x = 0.7, L2x = 0.2;                       // 선 끝이 가장자리에 닿는 자리 (꼬임 반폭 대비)
+  function segDist(px, py, ax, ay, bx, by) {
+    const vx = bx - ax, vy = by - ay;
+    const k = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy)));
+    const dx = px - ax - k * vx, dy = py - ay - k * vy;
+    return { d: Math.sqrt(dx * dx + dy * dy), k };
+  }
   function crossAt(th, vN) {
     let d = th - Math.PI / 2;
     if (d > Math.PI) d -= Math.PI * 2;
@@ -589,19 +599,44 @@ function buildBand(s, model) {
     if (Math.abs(d) >= cross.span) return null;
     const x = d / cross.span;                                  // -1 ~ 1
     const w = 0.5 + 0.5 * Math.cos(Math.PI * x);               // 가운데 1 → 끝 0
-    const cA = 0.25 * Math.sin(Math.PI / 2 * x);               // A 가닥 가운데 (-0.25 → 0.25)
-    const cB = -cA;
-    const hw = 0.26 + 0.2 * w;                                 // 비스듬히 누울수록 위아래로 넓게 보임
-    const dA = Math.abs(vN - cA), dB = Math.abs(vN - cB);
-    const inA = sstep(0, 0.035, hw - dA);
-    const inB = sstep(0, 0.035, hw - dB);
-    const crownA = cross.crown * Math.pow(Math.min(1, dA / hw), 2);
-    const crownB = cross.crown * Math.pow(Math.min(1, dB / hw), 2);
-    const onA = crownA;
-    const onB = cross.depth + crownB;
-    const gap = cross.depth + cross.crown;                     // 두 가닥 사이 골
-    const cut = inA * onA + (1 - inA) * (inB * onB + (1 - inB) * gap);
-    return { cut: w * cut, b: w * (1 - inA) * inB };
+    const S = cross.span * crossR, W = s.width;                // mm
+    const X = x * S, Y = vN * W;
+    // 선 위·아래 / 왼·오른 판정 (부드럽게)
+    const l1 = W / 2 - (x + L1x) / (2 * L1x) * W;              // L1 의 높이 (mm)
+    const l2x = (-L2x + (vN + 0.5) * 2 * L2x) * S;             // L2 의 가로 자리 (mm)
+    const soft = 0.12;
+    const below1 = sstep(-soft, soft, l1 - Y);                 // 1 = L1 아래
+    const left2 = sstep(-soft, soft, l2x - X);                 // 1 = L2 왼쪽
+    const low = below1 * left2 + (1 - below1) * (1 - left2);   // 내려앉은 면
+    // 선 자리는 가늘게 골을 파 또렷하게 (L2 는 한가운데에서 L1 밑으로 지나가 끊김)
+    const g1 = segDist(X, Y, -L1x * S, W / 2, L1x * S, -W / 2);
+    const g2 = segDist(X, Y, -L2x * S, -W / 2, L2x * S, W / 2);
+    const gw = 0.16;
+    let groove = Math.pow(Math.max(0, 1 - g1.d / gw), 1.5);
+    const under = Math.abs(g2.k - 0.5) < 0.12 ? 0 : 1;
+    groove = Math.max(groove, under * Math.pow(Math.max(0, 1 - g2.d / gw), 1.5));
+    const cut = low * cross.depth + groove * cross.crown;
+    return { cut: w * cut, b: w * low };
+  }
+  /* 꼬인 '척' 홈 — 두 선 끝이 가장자리에 닿는 네 자리(위 둘 · 아래 둘)에
+   * 가장자리를 V자로 살짝 파 들어가, 실제로 비틀어 꼰 것처럼 보이게 합니다.
+   * { d: 둘레 각(손등 기준), side: 1 = +폭 쪽, -1 = -폭 쪽 } */
+  const crossNotches = (cross && cross.notch) ? [
+    { d: -L1x * cross.span, side: 1 }, { d: L1x * cross.span, side: -1 },
+    { d: -L2x * cross.span, side: -1 }, { d: L2x * cross.span, side: 1 }
+  ] : [];
+  function notchAt(th, side) {
+    if (!crossNotches.length) return 0;
+    let d = th - Math.PI / 2;
+    if (d > Math.PI) d -= Math.PI * 2;
+    else if (d < -Math.PI) d += Math.PI * 2;
+    let m = 0;
+    for (const n of crossNotches) {
+      if (n.side !== side) continue;
+      const k = 1 - Math.abs(d - n.d) / cross.notchW;
+      if (k > m) m = k;
+    }
+    return m;
   }
   /* 무늬는 한 바퀴에 "정수 개"가 들어가야 이음매에서 어긋나지 않습니다.
    * 그래서 둘레 길이를 재어 두고 간격으로 나눠 개수를 정합니다. */
@@ -690,7 +725,8 @@ function buildBand(s, model) {
     for (let j = 0; j < P; j++) {
       const p = profile[j];
       const e = p.v >= 0 ? ea : eb;
-      const k = e ? Math.max(0.25, 1 + 0.5 * e) : 1;
+      let k = e ? Math.max(0.25, 1 + 0.5 * e) : 1;
+      if (crossNotches.length) k *= 1 - cross.notch * notchAt(th, p.v >= 0 ? 1 : -1);
       rot[j] = { u: p.u, v: p.v * wScale * k + vOff, outer: p.outer };
     }
 
