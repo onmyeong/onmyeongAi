@@ -584,21 +584,21 @@ function buildBand(s, model) {
   const sstep = (e0, e1, x) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
   const cross = model && model.cross ? model.cross : null;
   const LEAF_KNEE = 0.25;                           // 잎 선이 가장자리에 닿는 자리 (꼬임 반폭 대비)
-  const LEAF_BEND = 3.6;
   function crossAt(th, vN) {
     let d = th - Math.PI / 2;
     if (d > Math.PI) d -= Math.PI * 2;
     else if (d < -Math.PI) d += Math.PI * 2;
     if (Math.abs(d) >= cross.span) return null;
     const x = d / cross.span;                                   // -1 ~ 1
-    /* 잎 선은 홈 자리(무릎)까지 늦게 올라오도록 오목하게 휘어, 앞면이 너무 넓지 않게 합니다.
-     * LEAF_BEND 가 클수록 홈 둘레에서 잎이 좁아집니다. */
-    const up = -0.5 + Math.pow(sstep(-1, -LEAF_KNEE, x), LEAF_BEND);       // 잎 위쪽 선 (vN)
-    const lo = 0.5 - Math.pow(1 - sstep(LEAF_KNEE, 1, x), LEAF_BEND);      // 잎 아래쪽 선 (vN)
+    /* 잎 선은 끝(반대쪽 가장자리)에서 홈 자리까지 곧게 뻗은 직선입니다.
+     * 왼쪽은 아래 가장자리 끝 → 위 홈, 오른쪽은 아래 홈 → 위 가장자리 끝. */
+    const lin = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
+    const up = -0.5 + lin(-1, -LEAF_KNEE, x);                   // 잎 위쪽 선 (vN)
+    const lo = -0.5 + lin(LEAF_KNEE, 1, x);                     // 잎 아래쪽 선 (vN)
     /* 잎 면은 파이는 게 아니라 자연스럽게 돋아 오른 면입니다.
      * 그래서 잎은 원래 높이 그대로 두고, 잎 바깥 자리를 한 단 낮춰 잎이 솟아 보이게 합니다.
      * 경계는 넓게 굴려 칼로 자른 단이 아니라 완만하게 올라오는 언덕처럼 만듭니다. */
-    const soft = 0.07;
+    const soft = 0.045;
     const inLeaf = sstep(-soft, soft, up - vN) * sstep(-soft, soft, vN - lo);
     const tip = Math.min(1, (1 - Math.abs(x)) / 0.25);          // 끝으로 갈수록 밴드에 스며듦
     return { cut: (1 - inLeaf) * tip * cross.depth, b: inLeaf * tip };
