@@ -532,7 +532,8 @@ function buildBand(s, model) {
   const bandDense = bandKind === 'bark' || bandKind === 'block' || bandKind === 'rope' || bandKind === 'hammer' ||
     (model && (model.shoulder === 'tick' || model.band === 'stud'));
   const fine = !!s.engrave || !!s.stars || !!s.holes || sparkle || !!bandKind || !!(model && model.shoulder);
-  const SEG = (sparkle || bandDense) ? 720 : fine ? 560 : 320;
+  // 엇갈림 디자인은 대각선 단이 계단처럼 끊기지 않게 면을 촘촘히 잡습니다
+  const SEG = (sparkle || bandDense || (model && model.cross)) ? 720 : fine ? 560 : 320;
   const profile = makeProfile(s, sparkle ? 54 : fine ? 46 : PROFILE_STEPS);
   const P = profile.length;
   const bump = bumpFor(s);
@@ -573,6 +574,53 @@ function buildBand(s, model) {
   const pickedWave = s.profile === 'wave' && model && model.profile !== 'wave';
   // 넓은 면을 비스듬히 쓸어 깎은 디자인 (그 디자인만 가집니다)
   const sweep = model ? (model.sweep || 0) : 0;
+  /* 꼬임(매듭) — 손등 쪽 한가운데에 비스듬한 잎(아몬드) 모양 면이 자연스럽게 돋아 올라,
+   * 띠를 한 번 비튼 것처럼 보이게 합니다 (잎 바깥을 낮춰 잎이 솟아 보이게).
+   *   잎 면은 왼쪽 아래 끝에서 오른쪽 위 끝으로 누워 있고, 가운데서는 폭 전체를 가로지릅니다.
+   *   위쪽 선은 왼쪽 끝에서 가파르게 올라 위 가장자리에 닿고, 아래쪽 선은 아래 가장자리를 따라가다
+   *   오른쪽에서 가파르게 올라 오른쪽 끝에서 만납니다 (점대칭).
+   * crossMatte 가 켜진 디자인은 이 잎 면만 무광으로 그립니다.
+   * 결과: { cut: 깎을 깊이(두께 대비, 잎 바깥만), b: 잎 면 안쪽 정도 0~1 } */
+  const sstep = (e0, e1, x) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
+  const cross = model && model.cross ? model.cross : null;
+  const LEAF_KNEE = 0.08;                           // 잎 선이 가장자리에 닿는 자리 (꼬임 반폭 대비)
+  function crossAt(th, vN) {
+    let d = th - Math.PI / 2;
+    if (d > Math.PI) d -= Math.PI * 2;
+    else if (d < -Math.PI) d += Math.PI * 2;
+    if (Math.abs(d) >= cross.span) return null;
+    const x = d / cross.span;                                   // -1 ~ 1
+    /* 잎 선은 끝에서는 폭 가운데보다 조금 아래(반대쪽) 높이에서 출발해, 곧게 비스듬히 올라 가장자리에 닿습니다.
+     * 왼쪽: 가운데 높이 → 위 가장자리 / 오른쪽: 아래 가장자리 → 가운데 높이 (점대칭).
+     * 선 바깥(왼쪽 위 · 오른쪽 아래)은 한 단 낮은 유광 띠로 남습니다. */
+    const lin = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
+    const START = -0.45;                                                  // 끝에서 선이 출발하는 높이 (vN)
+    const up = x < -LEAF_KNEE ? START + (0.5 - START) * lin(-1, -LEAF_KNEE, x) : 0.5;     // 잎 위쪽 선 (vN)
+    const lo = x > LEAF_KNEE ? -START - (0.5 - START) * lin(1, LEAF_KNEE, x) : -0.5;      // 잎 아래쪽 선 (vN)
+    /* 잎 면은 파이는 게 아니라 자연스럽게 돋아 오른 면입니다.
+     * 그래서 잎은 원래 높이 그대로 두고, 잎 바깥 자리를 한 단 낮춰 잎이 솟아 보이게 합니다.
+     * 경계는 넓게 굴려 칼로 자른 단이 아니라 완만하게 올라오는 언덕처럼 만듭니다. */
+    const soft = 0.045;
+    const inLeaf = sstep(-soft, soft, up - vN) * sstep(-soft, soft, vN - lo);
+    const tip = Math.min(1, (1 - Math.abs(x)) / 0.15);          // 끝으로 갈수록 밴드에 스며듦
+    return { cut: (1 - inLeaf) * tip * cross.depth, b: inLeaf * tip };
+  }
+  /* 꼬인 '척' 홈 — 홈 자리(위 하나 · 아래 하나)에서 가장자리가 S자로 쑥 들어가고,
+   * 거기서 끝 쪽으로는 띠 폭 자체가 좁아진 채 이어집니다 (위쪽은 왼편, 아래쪽은 오른편 — 점대칭).
+   * 끝을 지나 뒤로 가면서 다시 원래 폭으로 천천히 돌아옵니다.
+   * 돌려주는 값 = 그쪽 반폭에서 줄일 비율 (0 = 그대로) */
+  function narrowAt(th, side) {
+    if (!cross || !cross.narrow) return 0;
+    let d = th - Math.PI / 2;
+    if (d > Math.PI) d -= Math.PI * 2;
+    else if (d < -Math.PI) d += Math.PI * 2;
+    const x = (side > 0 ? d : -d) / cross.span;                 // 위쪽은 왼편(x<0), 아래쪽은 오른편
+    if (x > -LEAF_KNEE || x < -1.45) return 0;
+    const sCurve = sstep(-LEAF_KNEE, -LEAF_KNEE - 0.09, x);     // 홈 자리 S자
+    const grow = 0.45 + 0.55 * Math.min(1, (-LEAF_KNEE - x) / (1 - LEAF_KNEE));
+    const back = 1 - sstep(-1.0, -1.45, x);                     // 끝을 지나 원래 폭으로
+    return cross.narrow * sCurve * grow * back;
+  }
   /* 무늬는 한 바퀴에 "정수 개"가 들어가야 이음매에서 어긋나지 않습니다.
    * 그래서 둘레 길이를 재어 두고 간격으로 나눠 개수를 정합니다. */
   const CIRC = Math.PI * 2 * (innerR + t);
@@ -660,7 +708,8 @@ function buildBand(s, model) {
     for (let j = 0; j < P; j++) {
       const p = profile[j];
       const e = p.v >= 0 ? ea : eb;
-      const k = e ? Math.max(0.25, 1 + 0.5 * e) : 1;
+      let k = e ? Math.max(0.25, 1 + 0.5 * e) : 1;
+      if (cross && cross.narrow) k *= 1 - narrowAt(th, p.v >= 0 ? 1 : -1);
       rot[j] = { u: p.u, v: p.v * wScale * k + vOff, outer: p.outer };
     }
 
@@ -774,6 +823,14 @@ function buildBand(s, model) {
         /* 디자인마다 정해진 겉면 무늬.
          * 모두 "바깥에서 안쪽으로 깎는" 방식이라 반지는 언제나 온전한 고체로 남고,
          * 파인 깊이(carved)를 유화·에폭시가 그대로 읽어 골을 어둡게 눌러 줍니다. */
+        if (cross) {
+          const cc = crossAt(th, p.v / Math.max(0.001, s.width));
+          if (cc && cc.cut > 0) {
+            const cut = cc.cut * Math.max(t, 1.2);
+            radius -= cut;
+            carved += cut;
+          }
+        }
         if (bandKind && bandKind !== 'wavy') {
           const pv = profile[j].v;
           const kv = Math.min(1, Math.abs(2 * pv / Math.max(0.001, s.width)));
@@ -974,6 +1031,11 @@ function buildBand(s, model) {
       const j2 = (j + 1) % P;
       let box = ring;
       // 짚은 자리 무광은 바깥 면(옆면 포함)에서 그 폭 자리만 — 손가락 닿는 안쪽은 그대로
+      if (cross && model.crossMatte && box === plain && (profile[j].outer || profile[j2].outer)) {
+        const vN = (profile[j].v + profile[j2].v) / 2 / Math.max(0.001, s.width);
+        const cc = crossAt(thm, vN);
+        if (cc && cc.b > 0.3) box = matte;
+      }
       if (mapG && box === plain && (profile[j].outer || profile[j2].outer)) {
         const vN = (profile[j].v + profile[j2].v) / 2 / Math.max(0.001, s.width);
         if (engraveAt(mapG, thm, vN) > 0.34) box = matte;
