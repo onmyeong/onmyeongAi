@@ -595,14 +595,16 @@ function buildBand(s, model) {
      * 선 바깥(왼쪽 위 · 오른쪽 아래)은 한 단 낮은 유광 띠로 남습니다. */
     const lin = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
     const START = -0.45;                                                  // 끝에서 선이 출발하는 높이 (vN)
-    const up = x < -LEAF_KNEE ? START + (0.5 - START) * lin(-1, -LEAF_KNEE, x) : 0.5;     // 잎 위쪽 선 (vN)
-    const lo = x > LEAF_KNEE ? -START - (0.5 - START) * lin(1, LEAF_KNEE, x) : -0.5;      // 잎 아래쪽 선 (vN)
+    // 선 모양은 lineSpan 기준으로 그리고(앞모습 유지), span 은 단이 뒤로 스며드는 길이로만 씁니다
+    const xl = d / (cross.lineSpan || cross.span);
+    const up = xl < -LEAF_KNEE ? START + (0.5 - START) * lin(-1, -LEAF_KNEE, xl) : 0.5;     // 잎 위쪽 선 (vN)
+    const lo = xl > LEAF_KNEE ? -START - (0.5 - START) * lin(1, LEAF_KNEE, xl) : -0.5;      // 잎 아래쪽 선 (vN)
     /* 잎 면은 파이는 게 아니라 자연스럽게 돋아 오른 면입니다.
      * 그래서 잎은 원래 높이 그대로 두고, 잎 바깥 자리를 한 단 낮춰 잎이 솟아 보이게 합니다.
      * 경계는 넓게 굴려 칼로 자른 단이 아니라 완만하게 올라오는 언덕처럼 만듭니다. */
     const soft = 0.045;
     const inLeaf = sstep(-soft, soft, up - vN) * sstep(-soft, soft, vN - lo);
-    const tip = Math.min(1, (1 - Math.abs(x)) / 0.15);          // 끝으로 갈수록 밴드에 스며듦
+    const tip = sstep(1, 0.5, Math.abs(x));                     // 끝으로 갈수록 단이 완만하게 낮아져 뒤쪽 밴드로 끊김 없이 이어짐
     return { cut: (1 - inLeaf) * tip * cross.depth, b: inLeaf * tip };
   }
   /* 꼬인 '척' 홈 — 홈 자리(위 하나 · 아래 하나)에서 가장자리가 S자로 쑥 들어가고,
